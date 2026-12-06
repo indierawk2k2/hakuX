@@ -14,6 +14,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import com.rfandango.haku_x.data.Binding
 import com.rfandango.haku_x.data.Controllers
+import com.rfandango.haku_x.data.Hotkeys
 import com.rfandango.haku_x.data.PadOut
 import com.rfandango.haku_x.data.PadProfile
 import com.rfandango.haku_x.data.PadState
@@ -23,14 +24,19 @@ import com.rfandango.haku_x.data.PadState
  * mapping to the player it plays as (Controllers.Config.assign), and the
  * title's rumble back to that controller. The activity hands it every
  * gamepad event before SDL could see it; the core takes each player's state
- * (send) and gives back its rumble (rumbleOf: left << 16 | right).
+ * (send) and gives back its rumble (rumbleOf: left << 16 | right). The
+ * hotkeys (HotkeyLayer) see each controller's inputs first: an action's
+ * button pressed with the modifier runs it (hotkey) instead of reaching the
+ * game.
  */
 class PadRouter(
   private val context: Context,
   private val send: (player: Int, out: PadOut) -> Unit,
   private val rumbleOf: (player: Int) -> Int,
+  hotkey: (action: String) -> Unit = {},
 ) {
   private var config = Controllers.load(context)
+  private val hotkeys = HotkeyLayer(hotkey).also { it.load() }
   private val states = HashMap<Int, PadState>()
   private val profiles = HashMap<Int, PadProfile>()
   /** device id -> player */
@@ -41,8 +47,15 @@ class PadRouter(
   /** The configuration again (the settings or the menu changed it). */
   fun reload() {
     config = Controllers.load(context)
+    hotkeys.load()
     reassign()
   }
+
+  private fun HotkeyLayer.load() = Hotkeys.load(context).let { configure(it.modifier, it.actions) }
+
+  /** A controller's Duke as the game sees it: through its mapping, the hotkeys' buttons held back. */
+  private fun compute(id: Int, st: PadState, p: PadProfile) =
+    if (hotkeys.filters(id)) st.compute(p, out) { b, v -> hotkeys.filter(id, b, v) } else st.compute(p, out)
 
   /** Controllers connected or gone: who plays as whom, and nothing from a player left without one. */
   fun reassign() {
@@ -58,7 +71,7 @@ class PadRouter(
     for ((id, p) in assignment) {
       val st = states[id] ?: continue
       val d = InputDevice.getDevice(id) ?: continue
-      send(p, st.compute(profile(d), out))
+      send(p, compute(id, st, profile(d)))
     }
   }
 
@@ -71,18 +84,28 @@ class PadRouter(
     return profile(d).bind.values.any { l -> l.any { it is Binding.Key && it.code == e.keyCode } }
   }
 
+  /**
+   * Whether this key's release ends a hotkey combo (the modifier or an
+   * action's button): the activity then doesn't act on it (back and the
+   * guide button open the menu). Asked before onKey.
+   */
+  fun hotkeyTakes(e: KeyEvent): Boolean =
+    e.action == KeyEvent.ACTION_UP && hotkeys.takesRelease(e.deviceId, Binding.Key(e.keyCode))
+
   /** A controller's key: true when it is the controller's (the activity passes it on otherwise). */
   fun onKey(e: KeyEvent): Boolean {
     val d = e.device ?: return false
     if (!Controllers.isGameController(d)) return false
     val p = profile(d)
     val bound = p.bind.values.any { l -> l.any { it is Binding.Key && it.code == e.keyCode } }
-    if (!bound && !KeyEvent.isGamepadButton(e.keyCode) && e.keyCode !in DPAD_KEYS) return false
-    if (!bound && e.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) return false     /* the menu's (the activity) */
+    val hot = hotkeys.uses(Binding.Key(e.keyCode))
+    if (!bound && !hot && !KeyEvent.isGamepadButton(e.keyCode) && e.keyCode !in DPAD_KEYS) return false
     val st = states.getOrPut(d.id) { PadState() }
     if (st.onKey(e)) {
-      assignment[d.id]?.let { send(it, st.compute(p, out)) }
+      if (hot) hotkeys.update(d.id, SystemClock.uptimeMillis(), st::level)
+      assignment[d.id]?.let { send(it, compute(d.id, st, p)) }
     }
+    if (!bound && e.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) return false     /* the menu's (the activity) */
     return true
   }
 
@@ -93,8 +116,32 @@ class PadRouter(
     if (!Controllers.isGameController(d) || e.actionMasked != MotionEvent.ACTION_MOVE) return false
     val st = states.getOrPut(d.id) { PadState() }
     st.onMotion(e)
-    assignment[d.id]?.let { send(it, st.compute(profile(d), out)) }
+    if (hotkeys.enabled) hotkeys.update(d.id, SystemClock.uptimeMillis(), st::level)
+    assignment[d.id]?.let { send(it, compute(d.id, st, profile(d))) }
     return true
+  }
+
+  /** Time going on for the hotkeys (polled): a modifier held alone goes to the game, its tap ends. */
+  fun tickHotkeys() {
+    for (id in hotkeys.tick(SystemClock.uptimeMillis())) {
+      val st = states[id] ?: continue
+      val d = InputDevice.getDevice(id) ?: continue
+      assignment[id]?.let { send(it, compute(id, st, profile(d))) }
+    }
+  }
+
+  /**
+   * The controllers' input went elsewhere (a dialog over the game takes the
+   * keys' releases): every key let go and each player's Duke at rest, so
+   * that none stays down.
+   */
+  fun releaseAll() {
+    hotkeys.clear()
+    for (st in states.values) {
+      st.keys.clear()
+      st.axes.fill(0f)
+    }
+    for (p in assignment.values) send(p, PadOut())
   }
 
   /** device id -> the levels last sent (left << 8 | right) and when */

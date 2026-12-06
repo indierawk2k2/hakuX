@@ -35,6 +35,7 @@ import com.rfandango.haku_x.data.AppPrefs
 import com.rfandango.haku_x.data.CheatInfo
 import com.rfandango.haku_x.data.Controllers
 import com.rfandango.haku_x.data.GameOverrides
+import com.rfandango.haku_x.data.HotkeyAction
 import com.rfandango.haku_x.data.Logs
 import com.rfandango.haku_x.data.ModCatalog
 import com.rfandango.haku_x.data.ModChoices
@@ -326,6 +327,8 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
       this,
       send = { p, o -> nativeSetPad(p, o.buttons, o.packedAnalog(), o.lx, o.ly, o.rx, o.ry) },
       rumbleOf = { p -> nativeGetRumble(p) },
+      /* after the event that pressed it: an action may open a dialog or close the game */
+      hotkey = { id -> fpsHandler.post { runHotkey(id) } },
     ).also { it.reassign() }
     (getSystemService(Context.INPUT_SERVICE) as InputManager).registerInputDeviceListener(this, null)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -467,6 +470,8 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
     if (hasFocus) hideSystemBars()
+    /* a dialog over the game (the menu, a hotkey's) gets the keys' releases: none stays down */
+    else router?.releaseAll()
   }
 
   /** SDL's window style stays full screen: its windowed start showed the status bar for a moment. */
@@ -723,6 +728,7 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
   private val rumbleRunnable = object : Runnable {
     override fun run() {
       router?.pollRumble()
+      router?.tickHotkeys()
       fpsHandler.postDelayed(this, RUMBLE_INTERVAL_MS)
     }
   }
@@ -833,6 +839,16 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
         syncPads()
       }
       .setNegativeButton(android.R.string.cancel, null))
+  }
+
+  /** A controller's hotkey (Settings, Physical controllers, Hotkeys): its action, unless a dialog or the editor is up. */
+  private fun runHotkey(id: String) {
+    if (editorBar != null || menuDialogs > 0 || isFinishing) return
+    val action = HotkeyAction.entries.firstOrNull { it.id == id } ?: return
+    Log.i(TAG, "hotkey: ${action.id}")
+    when (action) {
+      else -> {}
+    }
   }
 
   /** The layout editor over the running game (input to the game pauses meanwhile). */
@@ -1011,8 +1027,12 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
    * it: Controllers.defaults).
    */
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    /* the release of a hotkey combo's button (back or the guide button as the modifier) opens no menu */
+    val combo = router?.hotkeyTakes(event) == true
     if (event.keyCode == KeyEvent.KEYCODE_BACK && router?.bindsKey(event) != true) {
-      if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+      /* the hotkeys see it (it can be their modifier); the game doesn't, unbound */
+      if (editorBar == null) router?.onKey(event)
+      if (event.action == KeyEvent.ACTION_UP && !event.isCanceled && !combo) {
         onBack()
       }
       return true
@@ -1024,7 +1044,7 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
       return true
     }
     if (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE && Controllers.isGameController(event.device)) {
-      if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+      if (event.action == KeyEvent.ACTION_UP && !event.isCanceled && !combo) {
         showMenu()
       }
       return true

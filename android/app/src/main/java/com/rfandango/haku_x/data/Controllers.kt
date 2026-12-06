@@ -160,12 +160,15 @@ class PadState {
     for (a in axes.indices) axes[a] = e.getAxisValue(a)
   }
 
-  private fun value(b: Binding): Float = when (b) {
+  /** A binding's level: a key 0 or 1, an axis along its direction. */
+  fun level(b: Binding): Float = when (b) {
     is Binding.Key -> if (b.code in keys) 1f else 0f
     is Binding.Axis -> if (b.axis in axes.indices) axes[b.axis] * b.dir else 0f
   }
 
-  fun compute(p: PadProfile, out: PadOut = PadOut()): PadOut {
+  /** The Duke through a profile; filter: the level the game sees instead of a binding's own (the hotkeys'). */
+  fun compute(p: PadProfile, out: PadOut = PadOut(), filter: ((Binding, Float) -> Float)? = null): PadOut {
+    fun value(b: Binding): Float = level(b).let { if (filter == null) it else filter(b, it) }
     out.buttons = 0
     out.analog.fill(0)
     for (input in XInput.entries) {
