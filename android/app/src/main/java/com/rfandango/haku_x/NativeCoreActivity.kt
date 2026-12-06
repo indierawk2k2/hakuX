@@ -68,6 +68,8 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
   private var hitchView: TextView? = null
   /* the settings' overlays, read as the game comes back (onResume) */
   private var fpsOn = false
+  /** The FPS counter shown or hidden by the hotkey for this game (null: the setting's). */
+  private var fpsToggled: Boolean? = null
   private var hitchesOn = false
   private val fpsHandler = Handler(Looper.getMainLooper())
   /** The overlays' redraws and the game's GPU work (the controls' and the lines below). */
@@ -439,7 +441,7 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
     syncPause() /* where it stopped (onPause), unless the menu is open */
     hideSystemBars()
     val prefs = getSharedPreferences("x1box_prefs", Context.MODE_PRIVATE)
-    fpsOn = prefs.getBoolean("show_fps", true)
+    fpsOn = fpsToggled ?: prefs.getBoolean("show_fps", true)
     hitchesOn = BuildConfig.DEBUG && prefs.getBoolean(PREF_SHOW_HITCHES, true)
     fpsView?.visibility = if (fpsOn) View.VISIBLE else View.GONE
     if (!hitchesOn) hitchView?.visibility = View.GONE
@@ -862,6 +864,13 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
           saveStates.state(slot).exists() -> saveStates.load(slot)
           else -> Toast.makeText(this, getString(R.string.hotkey_state_empty, slot), Toast.LENGTH_SHORT).show()
         }
+      }
+      HotkeyAction.FPS -> {
+        fpsOn = !fpsOn
+        fpsToggled = fpsOn
+        fpsView?.visibility = if (fpsOn) View.VISIBLE else View.GONE
+        fpsHandler.removeCallbacks(fpsRunnable)
+        if (fpsOn || hitchesOn) fpsHandler.postDelayed(fpsRunnable, FPS_INTERVAL_MS)
       }
     }
   }

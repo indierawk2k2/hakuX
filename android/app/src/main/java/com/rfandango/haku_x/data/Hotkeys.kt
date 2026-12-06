@@ -15,6 +15,8 @@ enum class HotkeyAction(val id: String) {
   SAVE_STATE("save_state"),
   /** Load the state in the hotkeys' slot, as the menu's Load state. */
   LOAD_STATE("load_state"),
+  /** Show or hide the FPS counter for the rest of the game (the setting stays as it is). */
+  FPS("fps"),
 }
 
 /**
