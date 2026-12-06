@@ -24,6 +24,7 @@ import com.rfandango.haku_x.data.SaveStateStore
 import com.rfandango.haku_x.data.Updates
 import com.rfandango.haku_x.ui.controllers.ControllerMappingScreen
 import com.rfandango.haku_x.ui.controllers.ControllersScreen
+import com.rfandango.haku_x.ui.controllers.HotkeysScreen
 import com.rfandango.haku_x.ui.common.ConfirmDialog
 import com.rfandango.haku_x.ui.controls.ControlsEditorScreen
 import com.rfandango.haku_x.ui.driver.GpuDriverScreen
@@ -47,6 +48,7 @@ private object Routes {
   const val SETTINGS = "settings"
   const val CONTROLS = "controls"
   const val CONTROLLERS = "controllers"
+  const val HOTKEYS = "hotkeys"
   const val HDD = "hdd"
   const val GPU_DRIVER = "gpu_driver"
   /** Insignia's setup wizard (Xbox Live). */
@@ -190,7 +192,14 @@ fun HakuXApp(
       HddScreen(onBack = { nav.popBackStack() })
     }
     composable(Routes.CONTROLLERS) {
-      ControllersScreen(onBack = { nav.popBackStack() }, onMap = { nav.navigate(Routes.mapping(it)) })
+      ControllersScreen(
+        onBack = { nav.popBackStack() },
+        onMap = { nav.navigate(Routes.mapping(it)) },
+        onHotkeys = { nav.navigate(Routes.HOTKEYS) },
+      )
+    }
+    composable(Routes.HOTKEYS) {
+      HotkeysScreen(onBack = { nav.popBackStack() })
     }
     composable(Routes.MAPPING, arguments = listOf(navArgument("id") { type = NavType.IntType })) { entry ->
       ControllerMappingScreen(deviceId = entry.arguments?.getInt("id") ?: -1, onBack = { nav.popBackStack() })

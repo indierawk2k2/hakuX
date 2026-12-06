@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.rfandango.haku_x.R
 import com.rfandango.haku_x.data.Controllers
+import com.rfandango.haku_x.data.Hotkeys
 import com.rfandango.haku_x.data.PlayerSlot
 import com.rfandango.haku_x.ui.common.ChoiceDialog
 import com.rfandango.haku_x.ui.common.EmptyText
@@ -53,7 +54,7 @@ internal fun rememberControllers(): List<InputDevice> {
  * the game's menu (Controllers) changes the players during a game.
  */
 @Composable
-fun ControllersScreen(onBack: () -> Unit, onMap: (deviceId: Int) -> Unit) {
+fun ControllersScreen(onBack: () -> Unit, onMap: (deviceId: Int) -> Unit, onHotkeys: () -> Unit) {
   val context = LocalContext.current
   var config by remember { mutableStateOf(Controllers.load(context)) }
   val devices = rememberControllers()
@@ -104,6 +105,19 @@ fun ControllersScreen(onBack: () -> Unit, onMap: (deviceId: Int) -> Unit) {
           modifier = Modifier.clickable { onMap(d.id) },
         )
       }
+
+      Section(stringResource(R.string.hotkeys_title))
+      val modifier = remember { Hotkeys.load(context).modifier }
+      ListItem(
+        headlineContent = { Text(stringResource(R.string.hotkeys_title)) },
+        supportingContent = {
+          Text(
+            modifier?.let { stringResource(R.string.hotkeys_summary_on, Controllers.label(it)) }
+              ?: stringResource(R.string.hotkeys_summary_off),
+          )
+        },
+        modifier = Modifier.clickable { onHotkeys() },
+      )
     }
   }
 
