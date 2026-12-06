@@ -848,6 +848,7 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
     Log.i(TAG, "hotkey: ${action.id}")
     when (action) {
       HotkeyAction.EXIT -> exitGame()
+      HotkeyAction.MENU -> showMenu()
     }
   }
 

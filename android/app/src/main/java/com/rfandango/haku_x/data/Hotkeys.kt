@@ -9,6 +9,8 @@ import java.io.File
 enum class HotkeyAction(val id: String) {
   /** Close the game, as the menu's Exit: back to the frontend that launched it, or the library. */
   EXIT("exit"),
+  /** Open the game's menu (the game stops while it's open). */
+  MENU("menu"),
 }
 
 /**
