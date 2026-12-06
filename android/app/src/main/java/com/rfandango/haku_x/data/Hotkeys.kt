@@ -6,7 +6,10 @@ import org.json.JSONObject
 import java.io.File
 
 /** What a hotkey does in a game (NativeCoreActivity.runHotkey), by the id it's stored under. */
-enum class HotkeyAction(val id: String)
+enum class HotkeyAction(val id: String) {
+  /** Close the game, as the menu's Exit: back to the frontend that launched it, or the library. */
+  EXIT("exit"),
+}
 
 /**
  * The controllers' hotkeys: a modifier button (none: no hotkeys) and the

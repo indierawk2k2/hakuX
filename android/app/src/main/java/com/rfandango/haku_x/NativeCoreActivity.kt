@@ -847,7 +847,7 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
     val action = HotkeyAction.entries.firstOrNull { it.id == id } ?: return
     Log.i(TAG, "hotkey: ${action.id}")
     when (action) {
-      else -> {}
+      HotkeyAction.EXIT -> exitGame()
     }
   }
 
