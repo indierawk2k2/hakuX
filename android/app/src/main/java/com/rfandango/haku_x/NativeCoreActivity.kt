@@ -36,6 +36,7 @@ import com.rfandango.haku_x.data.CheatInfo
 import com.rfandango.haku_x.data.Controllers
 import com.rfandango.haku_x.data.GameOverrides
 import com.rfandango.haku_x.data.HotkeyAction
+import com.rfandango.haku_x.data.Hotkeys
 import com.rfandango.haku_x.data.Logs
 import com.rfandango.haku_x.data.ModCatalog
 import com.rfandango.haku_x.data.ModChoices
@@ -849,6 +850,19 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
     when (action) {
       HotkeyAction.EXIT -> exitGame()
       HotkeyAction.MENU -> showMenu()
+      /* savestates: push-buffer mode only (native/state), as the menu's */
+      HotkeyAction.SAVE_STATE, HotkeyAction.LOAD_STATE -> {
+        if (!nativeStatesAvailable()) {
+          Toast.makeText(this, R.string.hotkey_states_unavailable, Toast.LENGTH_SHORT).show()
+          return
+        }
+        val slot = Hotkeys.load(this).slot
+        when {
+          action == HotkeyAction.SAVE_STATE -> saveStates.save(slot)
+          saveStates.state(slot).exists() -> saveStates.load(slot)
+          else -> Toast.makeText(this, getString(R.string.hotkey_state_empty, slot), Toast.LENGTH_SHORT).show()
+        }
+      }
     }
   }
 

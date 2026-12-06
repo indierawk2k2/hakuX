@@ -11,6 +11,10 @@ enum class HotkeyAction(val id: String) {
   EXIT("exit"),
   /** Open the game's menu (the game stops while it's open). */
   MENU("menu"),
+  /** Save a state to the hotkeys' slot (Hotkeys.slot), as the menu's Save state does to the slot chosen. */
+  SAVE_STATE("save_state"),
+  /** Load the state in the hotkeys' slot, as the menu's Load state. */
+  LOAD_STATE("load_state"),
 }
 
 /**
@@ -29,9 +33,12 @@ data class Hotkeys(
   val modifier: Binding? = null,
   /** action id -> its buttons */
   val actions: Map<String, List<Binding>> = emptyMap(),
+  /** The savestate slot Save state and Load state use (1-SaveStateStore.SLOTS). */
+  val slot: Int = 1,
 ) {
   fun toJson(): JSONObject = JSONObject().apply {
     put("modifier", modifier?.encode() ?: "")
+    put("slot", slot)
     put("actions", JSONObject().apply {
       for ((id, list) in actions) if (list.isNotEmpty()) put(id, JSONArray(list.map { it.encode() }))
     })
@@ -52,7 +59,8 @@ data class Hotkeys(
           (0 until arr.length()).mapNotNull { Binding.decode(arr.optString(it)) }
         }
       }
-      return Hotkeys(Binding.decode(o.optString("modifier")), actions)
+      val slot = o.optInt("slot", 1).coerceIn(1, SaveStateStore.SLOTS)
+      return Hotkeys(Binding.decode(o.optString("modifier")), actions, slot)
     }
 
     fun load(context: Context): Hotkeys {

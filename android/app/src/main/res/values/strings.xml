@@ -300,6 +300,8 @@
   <string name="state_slot">Slot %1$d</string>
   <string name="state_empty">Empty</string>
   <string name="state_none">No saved states for this game yet.</string>
+  <string name="hotkey_state_empty">Slot %1$d has no saved state.</string>
+  <string name="hotkey_states_unavailable">Savestates aren\'t available in this game.</string>
   <string name="state_saving">Saving to slot %1$d…</string>
   <string name="state_saved">Saved to slot %1$d</string>
   <string name="state_loading">Loading slot %1$d…</string>
